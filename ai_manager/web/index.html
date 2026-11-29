@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-Manager</title>
+  <link id="favicon-link" rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23f6d34a' stroke='%23111111' stroke-width='1.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+</head>
+
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-sidebar-toggle" class="btn btn-sm sidebar-toggle" type="button">Runs</button>
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span>AI-Manager</span>
+        </div>
+        <span id="top-run-title" class="badge">No run selected</span>
+        <span id="top-run-status" class="badge">idle</span>
+      </div>
+      <div class="topbar-right">
+        <button id="btn-new-run-top" class="btn btn-primary btn-sm" type="button">+ New Run</button>
+        <button id="btn-wizard" class="btn btn-sm" type="button">Setup &amp; Agents</button>
+        <button id="btn-theme" class="btn btn-sm" type="button" title="Toggle Light/Dark Theme">Theme</button>
+        <button id="btn-stop" class="btn btn-danger btn-sm" type="button">STOP</button>
+        <button id="btn-resume" class="btn btn-ok btn-sm hidden" type="button">Resume</button>
+        <button id="btn-quit-desktop" class="btn btn-sm hidden" type="button">Quit App</button>
+      </div>
+    </header>
+
+    <div id="global-error-banner" class="banner banner-bad hidden">
+      <span id="global-error-text"></span>
+      <button id="btn-global-error-close" class="btn btn-sm" type="button">Dismiss</button>
+    </div>
+
+    <div id="onboarding-banner" class="banner banner-info hidden">
+      <div>
+        <strong>First time here?</strong>
+        <span class="muted">Pick a project folder, set up your AI CLIs or API keys in Setup, and start a run.</span>
+      </div>
+      <div class="row">
+        <button id="btn-open-wizard-banner" class="btn btn-primary btn-sm" type="button">Open Setup</button>
+        <button id="btn-dismiss-onboarding" class="btn btn-sm" type="button">Dismiss</button>
+      </div>
+    </div>
+
+    <div class="workspace-grid">
+      <aside id="sidebar" class="sidebar">
+        <div class="row">
+          <button id="btn-new-run" class="btn btn-primary" type="button">+ New Run</button>
+          <button id="btn-refresh-runs" class="btn btn-sm" type="button">Refresh</button>
+        </div>
+        <input id="runs-search" class="input" type="search" placeholder="Filter runs...">
+        <div id="runs-list" class="stack"></div>
+      </aside>
+      <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+      <main class="main-stage">
+        <nav class="tab-nav">
+          <div class="tab-group">
+            <button class="tab-btn active" data-tab="mission" type="button">Dashboard</button>
+            <button class="tab-btn" data-tab="plan" type="button">Plan &amp; Interview</button>
+            <button class="tab-btn" data-tab="report" type="button">Report &amp; Release</button>
+          </div>
+          <div class="row">
+            <label class="muted row" title="Browser notification when run finishes">
+              <input id="chk-notify" type="checkbox">
+              <span>Notify on finish</span>
+            </label>
+          </div>
+        </nav>
+
+        <section id="tab-mission" class="stack"></section>
+        <section id="tab-plan" class="stack hidden"></section>
+        <section id="tab-report" class="stack hidden"></section>
+      </main>
+    </div>
+  </div>
+
+  <div id="drawer-root" class="drawer-backdrop hidden"></div>
+  <div id="modal-root" class="modal-backdrop hidden"></div>
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+
+</html>
