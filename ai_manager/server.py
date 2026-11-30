@@ -128,7 +128,24 @@ def _extract_hostname(host_header: str) -> str | None:
     return host
 
 
-def _is_loopback_origin(raw_url: str) -> bool:
+def _extra_allowed_hosts() -> set[str]:
+    extras: set[str] = set()
+    raw_hosts = os.environ.get("AI_MANAGER_ALLOWED_HOSTS", "")
+    render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "")
+    for item in [*raw_hosts.split(","), render_host]:
+        cleaned = item.strip().lower()
+        if not cleaned:
+            continue
+        if "://" in cleaned:
+            cleaned = (urlparse(cleaned).hostname or "").lower()
+        else:
+            cleaned = _extract_hostname(cleaned) or ""
+        if cleaned:
+            extras.add(cleaned)
+    return extras
+
+
+def _is_allowed_origin(raw_url: str) -> bool:
     value = raw_url.strip()
     if not value or value.lower() == "null":
         return False
@@ -136,7 +153,7 @@ def _is_loopback_origin(raw_url: str) -> bool:
     if parsed.scheme not in ("http", "https"):
         return False
     hostname = (parsed.hostname or "").lower()
-    return hostname in _ALLOWED_ORIGINS
+    return hostname in (_ALLOWED_ORIGINS | _extra_allowed_hosts())
 
 
 async def _send_json_error(
@@ -174,7 +191,7 @@ class SecurityMiddleware:
             headers[raw_k.decode("latin-1").lower()] = raw_v.decode("latin-1")
 
         hostname = _extract_hostname(headers.get("host", ""))
-        allowed_hosts = {"127.0.0.1", "localhost", "[::1]"}
+        allowed_hosts = {"127.0.0.1", "localhost", "[::1]"} | _extra_allowed_hosts()
         if os.environ.get("AI_MANAGER_TESTING") == "1":
             allowed_hosts.add("testserver")
         if hostname not in allowed_hosts:
@@ -188,11 +205,11 @@ class SecurityMiddleware:
             origin = headers.get("origin")
             referer = headers.get("referer")
             if origin is not None:
-                if not _is_loopback_origin(origin):
+                if not _is_allowed_origin(origin):
                     await _send_json_error(send, 403, "Forbidden Origin header")
                     return
             elif referer is not None:
-                if not _is_loopback_origin(referer):
+                if not _is_allowed_origin(referer):
                     await _send_json_error(send, 403, "Forbidden Referer header")
                     return
 
