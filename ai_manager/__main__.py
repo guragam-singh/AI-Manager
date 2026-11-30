@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import sys
+
+from ai_manager.cli import main
 
 if __name__ == "__main__":
-    print("AI-Manager scaffold")
+    raise SystemExit(main())

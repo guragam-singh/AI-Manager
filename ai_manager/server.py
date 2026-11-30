@@ -13,6 +13,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+import ai_manager.app_runner as app_runner
 import ai_manager.diagnostics as diagnostics
 from ai_manager import __version__
 from ai_manager.events import record_event
@@ -83,6 +84,7 @@ async def lifespan(_app: FastAPI):
     if tasks:
         cancel_all()
         await asyncio.gather(*tasks, return_exceptions=True)
+    app_runner.stop_all_project_apps()
 
 
 app = FastAPI(title="AI-Manager", version=__version__, lifespan=lifespan)
