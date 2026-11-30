@@ -4,10 +4,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git nodejs npm curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Install public coding CLIs so they are available on PATH
-RUN npm install -g @openai/codex opencode-ai \
-    && npm cache clean --force
-
 WORKDIR /app
 COPY . .
 

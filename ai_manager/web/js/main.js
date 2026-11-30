@@ -419,7 +419,7 @@ async function refreshAll(selectId = null) {
 }
 
 function applySavedTheme() {
-  const saved = localStorage.getItem("ai_manager_theme") || "light";
+  const saved = localStorage.getItem("ai_manager_theme") || "dark";
   document.documentElement.dataset.theme = saved;
 }
 
