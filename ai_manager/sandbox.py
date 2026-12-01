@@ -11,6 +11,7 @@ from ai_manager.config import get_runs_dir
 from ai_manager.events import record_event
 from ai_manager.gitops import ensure_inside, git
 from ai_manager.plan import Plan, PlanInput, TaskInput
+from ai_manager.policy import PolicyViolation, is_approved
 from ai_manager.runs import get_run, write_json_atomic
 from ai_manager.trace import validate_run_id
 from ai_manager.workspace import (
@@ -82,7 +83,7 @@ def remove_sandbox(run_id: str) -> None:
     if not wt_root.exists() and not repo.exists() and not sb_path.exists():
         return
     if not marker_ok(run_id):
-        raise RuntimeError(
+        raise PolicyViolation(
             "workspace_marker",
             "Refusing to remove sandbox: workspace marker missing or mismatched",
         )
@@ -264,6 +265,7 @@ async def restore_integration(run_id: str) -> None:
 
 
 async def release_to_main(run_id: str) -> str:
+    from ai_manager.planner import get_plan
 
     repo = repo_dir(run_id)
     sb_path = sandbox_json_path(run_id)
@@ -272,10 +274,11 @@ async def release_to_main(run_id: str) -> str:
 
     run = get_run(run_id)
     if run.get("status") != "completed":
-        raise RuntimeError("release_approval", "Run is not completed")
+        raise PolicyViolation("release_approval", "Run is not completed")
 
-    if not True:
-        raise RuntimeError("release_approval", "Release not approved")
+    plan = get_plan(run_id)
+    if not is_approved(run_id, "release", plan.version):
+        raise PolicyViolation("release_approval", "Release not approved")
 
     main_sha = await _git_checked(run_id, ["rev-parse", "main"], cwd=repo)
     integ_sha = await _git_checked(run_id, ["rev-parse", "integration"], cwd=repo)

@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import ai_manager.policy as policy
 from ai_manager.config import GIT_TIMEOUT_SECONDS, get_runs_dir
 from ai_manager.events import record_event
+from ai_manager.policy import PolicyViolation
 from ai_manager.proc import CommandResult, run_command, safe_env
 from ai_manager.trace import validate_run_id
 
@@ -45,6 +47,22 @@ async def git(
     repo_root = repo_dir(run_id).resolve()
     role = "root" if resolved_cwd == repo_root else "worktree"
     sandbox_ready = (run_root / "sandbox.json").is_file()
+
+    try:
+        policy.check_git(
+            args,
+            role=role,
+            sandbox_ready=sandbox_ready,
+            allow_main_update=allow_main_update,
+        )
+    except PolicyViolation as exc:
+        record_event(
+            run_id,
+            "policy_violation",
+            "system",
+            {"rule": exc.rule, "detail": str(exc)[:200]},
+        )
+        raise
 
     return await run_command(
         ["git", "-c", "core.quotepath=off", *args],
