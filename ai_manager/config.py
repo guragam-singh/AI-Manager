@@ -40,6 +40,28 @@ def get_worker_timeout() -> float:
         return 600.0
     return float(raw)
 
+
+def get_brain_timeout() -> float:
+    raw = os.environ.get("AI_MANAGER_BRAIN_TIMEOUT", "").strip()
+    if not raw:
+        return 180.0
+    return float(raw)
+
+
+def get_max_run_attempts() -> int:
+    raw = os.environ.get("AI_MANAGER_MAX_RUN_ATTEMPTS", "").strip()
+    if not raw:
+        return 12
+    return int(raw)
+
+
+def get_max_run_seconds() -> float:
+    raw = os.environ.get("AI_MANAGER_MAX_RUN_SECONDS", "").strip()
+    if not raw:
+        return 3600.0
+    return float(raw)
+
+
 def get_runs_dir() -> Path:
     runs_dir = get_data_dir() / "runs"
     runs_dir.mkdir(parents=True, exist_ok=True)
@@ -49,3 +71,6 @@ def get_runs_dir() -> Path:
 def get_stop_file() -> Path:
     return get_data_dir() / "STOP"
 
+
+def get_keys_path() -> Path:
+    return get_data_dir() / "keys.json"
