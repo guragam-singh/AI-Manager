@@ -61,7 +61,7 @@ def _load_unlocked() -> dict[str, Any]:
 
     profiles = result.get("model_profiles")
     if isinstance(profiles, dict) and profiles:
-        get_cached_model_ids = lambda _name: None
+        from ai_manager.adapters import get_cached_model_ids
 
         cleaned_profiles = copy.deepcopy(profiles)
         for agent_name, tiers_raw in list(cleaned_profiles.items()):
@@ -94,7 +94,7 @@ def _validate_brain(value: Any) -> str:
     if not match:
         raise ValueError(f"Invalid brain setting: {value!r}")
     agent_name = match.group(1)
-    all_specs = lambda: {}
+    from ai_manager.adapters import all_specs
 
     if agent_name not in all_specs():
         raise ValueError(f"Unknown CLI brain agent: {agent_name!r}")
@@ -108,7 +108,7 @@ def _validate_model_profiles(
     if not isinstance(raw, dict):
         raise ValueError("model_profiles must be an object")
 
-    all_specs = lambda: {}
+    from ai_manager.adapters import all_specs
 
     specs = all_specs()
     merged = copy.deepcopy(existing)
@@ -261,8 +261,7 @@ def record_agent_test(
 
 
 def add_custom_agent(entry: dict[str, Any]) -> dict[str, Any]:
-    clear_agent_cache = lambda: None
-    validate_custom_agent = lambda *_a, **_kw: None
+    from ai_manager.adapters import clear_agent_cache, validate_custom_agent
 
     with _settings_lock:
         current = _load_unlocked()
@@ -276,7 +275,7 @@ def add_custom_agent(entry: dict[str, Any]) -> dict[str, Any]:
 
 
 def remove_custom_agent(name: str) -> None:
-    clear_agent_cache = lambda: None
+    from ai_manager.adapters import clear_agent_cache
 
     with _settings_lock:
         current = _load_unlocked()
