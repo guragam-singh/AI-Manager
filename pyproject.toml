@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Multi-agent orchestration platform with git worktree isolation."
 license = { text = "MIT" }
 requires-python = ">=3.11"
+dependencies = ["httpx"]
 
 [tool.setuptools]
 packages = ["ai_manager"]

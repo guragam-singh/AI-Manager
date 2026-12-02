@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-import urllib.request as _urllib_req
+import httpx
 
 import ai_manager.keys as keys
 from ai_manager.config import LLM_TIMEOUT_SECONDS
