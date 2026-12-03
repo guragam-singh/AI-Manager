@@ -34,7 +34,6 @@ from ai_manager.planner import (
     create_plan,
     get_plan,
 )
-from ai_manager.policy import scan_untrusted_text
 from ai_manager.runs import get_run, write_json_atomic
 from ai_manager.sandbox import integration_worktree, repo_dir, run_dir
 from ai_manager.tasks import TaskState
@@ -237,18 +236,6 @@ async def chat_turn(run_id: str, message: str) -> dict[str, Any]:
             raise ValueError("message must be 1 to 4000 characters")
 
         chat = get_chat(run_id)
-        msg_flags = scan_untrusted_text(clean_msg)
-        if msg_flags:
-            record_event(
-                run_id,
-                "injection_scan",
-                "system",
-                {"source": "chat", "flags": msg_flags},
-            )
-            for flag in msg_flags:
-                if flag not in chat["flags"]:
-                    chat["flags"].append(flag)
-
         recent = chat["messages"][-CHAT_HISTORY_MESSAGES:]
         recent_lines = "\n".join(
             f"{m.get('role', 'user')}: {m.get('content', '')}"
@@ -480,19 +467,6 @@ async def extend_plan(run_id: str, request_text: str) -> Plan:
             raise ValueError("request must be 1 to 4000 characters")
 
         chat = get_chat(run_id)
-        req_flags = scan_untrusted_text(clean_req)
-        if req_flags:
-            record_event(
-                run_id,
-                "injection_scan",
-                "system",
-                {"source": "chat", "flags": req_flags},
-            )
-            for flag in req_flags:
-                if flag not in chat["flags"]:
-                    chat["flags"].append(flag)
-            _save_chat(run_id, chat)
-
         existing_lines = "\n".join(
             f"{t.id} | {t.title} | {t.status.value} | zone: {', '.join(t.zone)}"
             for t in existing_plan.tasks
@@ -662,15 +636,6 @@ async def research(run_id: str, question: str) -> dict[str, Any]:
     clean = question.strip()
     if not (1 <= len(clean) <= 4000):
         raise ValueError("question must be 1 to 4000 characters")
-
-    flags = scan_untrusted_text(clean)
-    if flags:
-        record_event(
-            run_id,
-            "injection_scan",
-            "system",
-            {"source": "research", "flags": flags},
-        )
 
     brief = get_project_context(run_id)
     integ = integration_worktree(run_id)
