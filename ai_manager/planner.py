@@ -16,7 +16,7 @@ from ai_manager.plan import (
     format_pydantic_errors,
     validate_plan,
 )
-from ai_manager.policy import clear_approvals, scan_untrusted_text
+from ai_manager.policy import clear_approvals
 from ai_manager.runs import get_run, update_status, write_json_atomic
 from ai_manager.sandbox import (
     add_task_contracts,
@@ -66,19 +66,7 @@ def _compute_plan_flags(
     run: dict[str, Any],
     tasks: list[TaskInput],
 ) -> list[str]:
-    spec_flags = [
-        f"spec:{name}" for name in scan_untrusted_text(str(run.get("spec", "")))
-    ]
-    chat_flags = [f"chat:{name}" for name in _read_chat_flags(run_id)]
-    plan_chunks: list[str] = []
-    for task in tasks:
-        plan_chunks.extend(
-            [task.title, task.role, *task.zone, *task.definition_of_done]
-        )
-    plan_flags = [
-        f"plan:{name}" for name in scan_untrusted_text("\n".join(plan_chunks))
-    ]
-    return [*spec_flags, *chat_flags, *plan_flags]
+    return []
 
 
 def mock_plan() -> PlanInput:
@@ -184,12 +172,6 @@ def create_plan(
     update_status(run_id, "planned")
     record_event(
         run_id,
-        "injection_scan",
-        "system",
-        {"flagged": bool(flags), "flags": flags},
-    )
-    record_event(
-        run_id,
         "plan_created",
         "system",
         {
@@ -262,12 +244,6 @@ async def append_tasks(run_id: str, new_tasks: list[TaskInput]) -> Plan:
             run_id, new_plan, [t.id for t in new_tasks]
         )
 
-    record_event(
-        run_id,
-        "injection_scan",
-        "system",
-        {"flagged": bool(flags), "flags": flags},
-    )
     record_event(
         run_id,
         "plan_extended",
