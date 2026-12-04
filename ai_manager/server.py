@@ -17,14 +17,17 @@ import ai_manager.diagnostics as diagnostics
 from ai_manager import __version__
 from ai_manager.events import record_event
 from ai_manager.planner import get_plan, save_plan
-from pathlib import Path
-WEB_DIR = Path(__file__).resolve().parent / 'web'
-is_desktop_mode = lambda: False
-last_heartbeat = lambda: 0.0
-reset_heartbeat = lambda: None
-set_desktop_mode = lambda _v: None
+from ai_manager.routers import agents, execution, runs, system
+from ai_manager.routers.deps import (
+    WEB_DIR,
+    is_desktop_mode,
+    last_heartbeat,
+    reset_heartbeat,
+    set_desktop_mode,
+)
 from ai_manager.runs import list_runs, update_status
 from ai_manager.sandbox import repo_dir, restore_integration, sandbox_json_path
+from ai_manager.schemas import ExecuteRequest
 from ai_manager.stop import cancel_all, get_running_tasks
 from ai_manager.tasks import TaskState, transition
 
@@ -289,8 +292,13 @@ async def _unhandled_exception_handler(
 
 
 
+app.include_router(system.router)
+app.include_router(agents.router)
+app.include_router(runs.router)
+app.include_router(execution.router)
 
 __all__ = [
+    "ExecuteRequest",
     "app",
     "is_desktop_mode",
     "last_heartbeat",
