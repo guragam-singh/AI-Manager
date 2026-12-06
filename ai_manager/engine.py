@@ -10,6 +10,7 @@ import time
 from typing import Literal
 
 import ai_manager.adapters as adapters
+import ai_manager.app_runner as app_runner
 import ai_manager.brain as brain
 import ai_manager.config as config
 import ai_manager.llm as llm
@@ -791,6 +792,19 @@ async def execute_plan(
                 )
                 update_status(run_id, "completed")
                 await write_report(run_id)
+                if (
+                    os.environ.get("AI_MANAGER_TESTING") != "1"
+                    and default_worker.name != "mock"
+                ):
+                    try:
+                        await app_runner.launch_project_app(run_id, open_browser=True)
+                    except Exception as exc:
+                        record_event(
+                            run_id,
+                            "app_launch_failed",
+                            "system",
+                            {"error": str(exc)[:200]},
+                        )
                 return
 
             merged_ids = {t.id for t in plan.tasks if t.status == TaskState.MERGED}

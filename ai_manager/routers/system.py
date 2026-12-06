@@ -13,6 +13,7 @@ from fastapi import APIRouter, Body, HTTPException, Request, Response, status
 from fastapi.responses import FileResponse, StreamingResponse
 
 import ai_manager.agent_test as agent_test
+import ai_manager.app_runner as app_runner
 import ai_manager.brain as brain
 import ai_manager.diagnostics as diagnostics
 import ai_manager.keys as keys

@@ -20,6 +20,9 @@ dev = [
     "pytest",
 ]
 
+[project.scripts]
+ai-manager = "ai_manager.cli:main"
+
 [tool.setuptools]
 packages = ["ai_manager"]
 

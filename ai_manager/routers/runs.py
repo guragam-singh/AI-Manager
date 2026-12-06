@@ -13,6 +13,7 @@ from fastapi import APIRouter, Body, HTTPException, Request, Response, status
 from fastapi.responses import FileResponse, StreamingResponse
 
 import ai_manager.agent_test as agent_test
+import ai_manager.app_runner as app_runner
 import ai_manager.brain as brain
 import ai_manager.diagnostics as diagnostics
 import ai_manager.keys as keys
@@ -397,6 +398,28 @@ async def api_release(run_id: str) -> dict[str, Any]:
         ) from exc
     return {"released": True, "commit": short_sha}
 
+
+@router.get("/api/runs/{run_id}/app-status")
+def api_app_status(run_id: str) -> dict[str, Any]:
+    _get_run_or_404(run_id)
+    return app_runner.get_project_app_status(run_id)
+
+
+@router.post("/api/runs/{run_id}/launch")
+async def api_launch_app(run_id: str) -> dict[str, Any]:
+    _get_run_or_404(run_id)
+    try:
+        return await app_runner.launch_project_app(run_id, open_browser=True)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from exc
+
+
+@router.post("/api/runs/{run_id}/stop-app")
+def api_stop_app(run_id: str) -> dict[str, bool]:
+    _get_run_or_404(run_id)
+    return {"stopped": app_runner.stop_project_app(run_id)}
 
 
 @router.get("/api/runs/{run_id}/report")
