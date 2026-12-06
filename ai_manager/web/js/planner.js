@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { clearChildren, confirmDialog, el, showToast, statusBadge, updateOptions } from "./ui.js";
+import { clearChildren, el, showToast, statusBadge, updateOptions } from "./ui.js";
 
 const CHECKLIST_ITEMS = [
   "purpose",
@@ -13,7 +13,7 @@ const CHECKLIST_ITEMS = [
 
 export function renderPlannerView(
   container,
-  { run, plan, chat, agents, settings, onRefresh, onDuplicateRun, onOpenTask }
+  { run, plan, chat, agents, settings, onRefresh, onOpenTask }
 ) {
   clearChildren(container);
   if (!run) {
@@ -26,24 +26,15 @@ export function renderPlannerView(
   const runId = run.id;
   const agentNames = Array.isArray(agents) ? agents.filter((a) => a.found).map((a) => a.name) : [];
 
-  // Header + Duplicate Run + Workspace summary
+  // Header + Workspace summary
   const wsCard = el(
     "div",
     { className: "card row" },
     el(
       "div",
       { className: "stack" },
-      el("strong", null, run.title || runId),
+      el("strong", null, run.title || "Untitled Run"),
       el("span", { className: "muted mono" }, `Folder: ${run.project_dir || run.parent_dir || "(default data/runs)"}`)
-    ),
-    el(
-      "button",
-      {
-        className: "btn btn-sm",
-        type: "button",
-        onClick: () => onDuplicateRun && onDuplicateRun(run),
-      },
-      "Duplicate Run"
     )
   );
   container.appendChild(wsCard);
@@ -170,25 +161,25 @@ export function renderPlannerView(
     el(
       "div",
       { className: "card-header" },
-      el("h3", { className: "card-title" }, plan ? `Plan v${plan.version} (${plan.tasks.length} tasks)` : "Plan Tasks"),
-      plan?.flags?.length
-        ? el("span", { className: "badge badge-bad" }, `Flags: ${plan.flags.join(", ")}`)
-        : plan
-        ? el("span", { className: "badge badge-ok" }, "Injection scan clean")
-        : null
+      el("h3", { className: "card-title" }, plan ? `Plan v${plan.version} (${plan.tasks.length} tasks)` : "Plan Tasks")
     )
   );
 
   const workerSelect = el("select", { className: "select" });
-  const preferredWorker =
-    settings?.brain?.startsWith("cli:") && agentNames.includes(settings.brain.slice(4))
-      ? settings.brain.slice(4)
-      : agentNames[0] || "";
+  const savedWorker = localStorage.getItem("ai_manager_primary_worker") || "";
+  const preferredWorker = agentNames.includes(savedWorker)
+    ? savedWorker
+    : settings?.brain?.startsWith("cli:") && agentNames.includes(settings.brain.slice(4))
+    ? settings.brain.slice(4)
+    : agentNames[0] || "";
   updateOptions(
     workerSelect,
     agentNames.length ? agentNames : [{ value: "", label: "No CLI agents detected" }],
     preferredWorker
   );
+  workerSelect.addEventListener("change", () => {
+    if (workerSelect.value) localStorage.setItem("ai_manager_primary_worker", workerSelect.value);
+  });
 
   if (!plan) {
     tasksCard.appendChild(el("div", { className: "muted" }, "Describe your project and click Plan with AI on the left to generate tasks."));
@@ -315,7 +306,6 @@ export function renderPlannerView(
       String(settings?.max_parallel || 1)
     );
 
-    const reviewChk = el("input", { type: "checkbox" });
     const autoApproveChk = el("input", { type: "checkbox", checked: true });
 
     const approveBtn = el(
@@ -347,20 +337,12 @@ export function renderPlannerView(
             showToast("No installed coding-agent CLI selected. Configure one in Setup & Agents.", "warn");
             return;
           }
-          if (plan.flags?.length && autoApproveChk.checked) {
-            const ok = await confirmDialog(
-              "Safety Warning",
-              `Plan has injection flags (${plan.flags.join(", ")}). Approve manually first before running.`
-            );
-            if (!ok) return;
-          }
           runBtn.disabled = true;
           try {
             await api.execute(runId, {
               worker: workerSelect.value,
-              scenario: "clean",
               auto_approve: Boolean(autoApproveChk.checked),
-              review: Boolean(reviewChk.checked),
+              review: false,
               max_parallel: Number(parallelSelect.value || 1),
               auto_assign: true,
             });
@@ -381,7 +363,7 @@ export function renderPlannerView(
         "div",
         { className: "card stack" },
         el("div", { className: "row" }, el("span", { className: "muted" }, "Primary Worker:"), workerSelect, el("span", { className: "muted" }, "Parallelism:"), parallelSelect),
-        el("div", { className: "row" }, el("label", { className: "row muted" }, autoApproveChk, "Auto-approve clean plan"), el("label", { className: "row muted" }, reviewChk, "AI Diff Review"), approveBtn, runBtn)
+        el("div", { className: "row" }, el("label", { className: "row muted" }, autoApproveChk, "Auto-approve"), approveBtn, runBtn)
       )
     );
   }

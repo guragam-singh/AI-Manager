@@ -14,7 +14,6 @@ export function initialRunState(run, plan) {
     spans: [],
     activeWorkers: {},
     gates: {
-      injection: null,
       zone: { pass: 0, fail: 0 },
       secret: { pass: 0, fail: 0 },
       tests: { pass: 0, fail: 0 },
@@ -34,7 +33,6 @@ export function reduceTraceEvent(prevState, record) {
   const activeWorkers = { ...prevState.activeWorkers };
   const spans = [...prevState.spans];
   const gates = {
-    injection: prevState.gates.injection,
     zone: { ...prevState.gates.zone },
     secret: { ...prevState.gates.secret },
     tests: { ...prevState.gates.tests },
@@ -101,9 +99,6 @@ export function reduceTraceEvent(prevState, record) {
     if (tid && tasksById[tid] && data.to) {
       tasksById[tid] = { ...tasksById[tid], agent: data.to };
     }
-  } else if (type === "injection_scan") {
-    const flags = data.flags || data.matched || [];
-    gates.injection = { clean: flags.length === 0, flags };
   } else if (type === "zone_check") {
     const ok = "ok" in data ? Boolean(data.ok) : Boolean(data.passed);
     gates.zone[ok ? "pass" : "fail"] += 1;

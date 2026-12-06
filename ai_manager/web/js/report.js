@@ -1,10 +1,64 @@
 import { api } from "./api.js";
 import { clearChildren, confirmDialog, el, renderSafeMarkdown, showToast, statusBadge } from "./ui.js";
 
+const HIDDEN_REPORT_SECTIONS = new Set(["Events", "Policy", "Audit trail", "Integration branch", "Files on integration"]);
+const HIDDEN_META_PREFIXES = ["- Run:", "- Plan version:", "- Worker:", "- Workers:"];
+
+function splitReportMarkdown(markdown) {
+  const lines = String(markdown || "").split(/\r?\n/);
+  const reportLines = [];
+  const fileLines = [];
+  let section = "";
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    const secMatch = /^##\s+(.+)$/.exec(trimmed);
+    if (secMatch) {
+      section = secMatch[1].trim();
+      if (section === "Files on integration" || HIDDEN_REPORT_SECTIONS.has(section)) {
+        continue;
+      }
+      reportLines.push(rawLine);
+      continue;
+    }
+
+    if (section === "Files on integration") {
+      if (trimmed) fileLines.push(rawLine);
+      continue;
+    }
+
+    if (HIDDEN_REPORT_SECTIONS.has(section)) {
+      continue;
+    }
+
+    if (trimmed.startsWith("# Run report:")) {
+      reportLines.push(trimmed.replace(/^# Run report:/, "# Report:"));
+      continue;
+    }
+
+    if (HIDDEN_META_PREFIXES.some((prefix) => trimmed.startsWith(prefix))) {
+      continue;
+    }
+
+    if (trimmed.startsWith("- Started:") && trimmed.includes("Finished:")) {
+      const fin = trimmed.slice(trimmed.indexOf("Finished:")).trim();
+      reportLines.push(`- ${fin}`);
+      continue;
+    }
+
+    reportLines.push(rawLine);
+  }
+
+  return {
+    reportMd: reportLines.join("\n").trim() || "# Empty report",
+    filesMd: fileLines.join("\n").trim(),
+  };
+}
+
 export async function renderReportView(container, run, onRefresh) {
   clearChildren(container);
   if (!run) {
-    container.appendChild(el("div", { className: "card muted" }, "Select a run to inspect report, files, trace export, and release."));
+    container.appendChild(el("div", { className: "card muted" }, "Select a run to inspect files and release."));
     return;
   }
 
@@ -105,41 +159,6 @@ export async function renderReportView(container, run, onRefresh) {
     el(
       "button",
       {
-        className: "btn btn-sm",
-        type: "button",
-        onClick: async () => {
-          try {
-            const res = await api.verifyTrace(runId);
-            showToast(
-              res.valid ? `Trace verified (${res.records} records)` : `Invalid: ${res.error}`,
-              res.valid ? "ok" : "bad"
-            );
-          } catch (err) {
-            showToast(err.message, "bad");
-          }
-        },
-      },
-      "Verify Trace"
-    ),
-    el(
-      "button",
-      {
-        className: "btn btn-sm",
-        type: "button",
-        onClick: async () => {
-          try {
-            const res = await api.exportTrace(runId);
-            showToast(`Exported -> ${res.path}`, "ok");
-          } catch (err) {
-            showToast(err.message, "bad");
-          }
-        },
-      },
-      "Export Trace Bundle"
-    ),
-    el(
-      "button",
-      {
         className: "btn btn-ok btn-sm",
         type: "button",
         disabled: run.status !== "completed",
@@ -170,8 +189,8 @@ export async function renderReportView(container, run, onRefresh) {
   mdCard.appendChild(mdBody);
 
   const filesCard = el("div", { className: "card stack" });
-  const filesBody = el("div", { className: "muted" }, "Loading files…");
-  filesCard.appendChild(el("h3", { className: "card-title" }, "Generated Files & Commits"), filesBody);
+  const filesBody = el("div", { className: "stack" }, el("div", { className: "muted" }, "Loading files…"));
+  filesCard.appendChild(el("h3", { className: "card-title" }, "Files on integration"), filesBody);
 
   container.appendChild(actionsCard);
   container.appendChild(el("div", { className: "mc-grid-two" }, mdCard, filesCard));
@@ -179,31 +198,18 @@ export async function renderReportView(container, run, onRefresh) {
 
   try {
     const rep = await api.getReport(runId);
-    renderSafeMarkdown(mdBody, rep.markdown || "# Empty report");
+    const { reportMd, filesMd } = splitReportMarkdown(rep.markdown);
+    renderSafeMarkdown(mdBody, reportMd);
+    if (filesMd) {
+      renderSafeMarkdown(filesBody, filesMd);
+    } else {
+      clearChildren(filesBody);
+      filesBody.appendChild(el("div", { className: "muted" }, "No files on integration yet."));
+    }
   } catch (err) {
     clearChildren(mdBody);
     mdBody.appendChild(el("div", { className: "muted" }, `Report not generated yet (${err.message}).`));
-  }
-
-  try {
-    const fdata = await api.getFiles(runId);
     clearChildren(filesBody);
-    filesBody.className = "stack";
-    filesBody.appendChild(
-      el("div", { className: "muted mono" }, `Branch: ${fdata.branch} • ${fdata.project_dir}`)
-    );
-    filesBody.appendChild(
-      el(
-        "pre",
-        { className: "raw-log" },
-        (fdata.files || []).length ? fdata.files.join("\n") : "(no files committed yet)"
-      )
-    );
-    if (fdata.commits?.length) {
-      filesBody.appendChild(el("strong", null, "Recent Commits"));
-      filesBody.appendChild(el("pre", { className: "raw-log" }, fdata.commits.join("\n")));
-    }
-  } catch (err) {
-    filesBody.textContent = err.message;
+    filesBody.appendChild(el("div", { className: "muted" }, "No files yet."));
   }
 }

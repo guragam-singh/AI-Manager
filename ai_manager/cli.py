@@ -28,14 +28,7 @@ from ai_manager.desktop import run_desktop
 from ai_manager.diagnostics import run_selfcheck
 from ai_manager.stop import clear_stop, request_stop
 from ai_manager.system_check import run_checks
-from ai_manager.trace import verify_trace
-from ai_manager.unattended import (
-    ExportBlockedError,
-    TraceIntegrityError,
-    export_trace,
-    replay_run,
-    run_unattended,
-)
+from ai_manager.unattended import replay_run, run_unattended
 
 
 def format_models_report(agents_models: list[dict[str, Any]]) -> str:
@@ -100,12 +93,6 @@ def _build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("resume", help="Clear the global stop flag")
 
-    verify_parser = subparsers.add_parser(
-        "verify",
-        help="Verify the tamper-evident trace for a run",
-    )
-    verify_parser.add_argument("run_id", help="Run ID to verify")
-
     subparsers.add_parser(
         "agents",
         help="List supported coding-agent CLIs and their availability",
@@ -137,7 +124,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     agent_test_parser.add_argument(
         "name",
-        help="Agent name (e.g. codex, cursor, antigravity, claude, gemini, opencode, or custom)",
+        help="Agent name (e.g. codex, cursor, antigravity, or custom)",
     )
     agent_test_parser.add_argument(
         "--timeout",
@@ -201,17 +188,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "--title",
         default=None,
         help="Optional explicit run title",
-    )
-
-    export_parser = subparsers.add_parser(
-        "export-trace",
-        help="Export a redacted trace bundle to traces/<run_id>/",
-    )
-    export_parser.add_argument("run_id", help="Run ID to export")
-    export_parser.add_argument(
-        "--out",
-        default=None,
-        help="Base output directory (default: traces)",
     )
 
     replay_parser = subparsers.add_parser(
@@ -291,19 +267,6 @@ def main(argv: list[str] | None = None) -> int:
         print("STOP cleared: READY")
         return 0
 
-    if args.command == "verify":
-        try:
-            result = verify_trace(args.run_id)
-        except ValueError as exc:
-            print(f"FAIL {exc}")
-            return 1
-
-        if result["valid"]:
-            print(f"OK {result['records']} records")
-            return 0
-        print(f"FAIL {result['error']}")
-        return 1
-
     if args.command == "agents":
         agents = asyncio.run(detect_agents())
         for agent in agents:
@@ -351,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
             return report
 
-        report_txt = _format_models_report(asyncio.run(_collect_models()))
+        report_txt = format_models_report(asyncio.run(_collect_models()))
         print(report_txt if report_txt else "No agent CLIs found on PATH.")
         return 0
 
@@ -419,21 +382,6 @@ def main(argv: list[str] | None = None) -> int:
             export_dir=Path(args.export) if args.export else None,
             title=args.title,
         )
-
-    if args.command == "export-trace":
-        try:
-            res = export_trace(
-                args.run_id,
-                Path(args.out) if args.out else None,
-            )
-            print(f"OK exported {res['records']} records -> {res['path']}")
-            return 0
-        except ExportBlockedError as exc:
-            print(f"FAIL {exc}")
-            return 4
-        except (ValueError, LookupError, TraceIntegrityError) as exc:
-            print(f"FAIL {exc}")
-            return 1
 
     if args.command == "replay":
         return replay_run(

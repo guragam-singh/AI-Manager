@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI-Manager</title>
   <link id="favicon-link" rel="icon"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23f6d34a' stroke='%23111111' stroke-width='1.5'/%3E%3C/svg%3E">
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffffff' stroke='%230a0a0a' stroke-width='1.5'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/layout.css">
   <link rel="stylesheet" href="/static/css/components.css">
@@ -16,7 +16,6 @@
   <div class="app-shell">
     <header class="topbar">
       <div class="topbar-left">
-        <button id="btn-sidebar-toggle" class="btn btn-sm sidebar-toggle" type="button">Runs</button>
         <div class="brand">
           <span class="brand-dot"></span>
           <span>AI-Manager</span>
@@ -66,7 +65,7 @@
           <div class="tab-group">
             <button class="tab-btn active" data-tab="mission" type="button">Dashboard</button>
             <button class="tab-btn" data-tab="plan" type="button">Plan &amp; Interview</button>
-            <button class="tab-btn" data-tab="report" type="button">Report &amp; Release</button>
+            <button class="tab-btn" data-tab="report" type="button">Release</button>
           </div>
           <div class="row">
             <label class="muted row" title="Browser notification when run finishes">

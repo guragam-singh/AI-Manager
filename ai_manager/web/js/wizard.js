@@ -15,7 +15,7 @@ export async function openSetupWizard(onChanged) {
     el(
       "div",
       { className: "modal-card stack" },
-      el("div", { className: "card-header" }, el("h3", { className: "card-title" }, "Setup Wizard & Agent Registry"), el("button", { className: "btn btn-sm", type: "button", onClick: close }, "Close")),
+      el("div", { className: "card-header" }, el("h3", { className: "card-title" }, "Setup Wizard"), el("button", { className: "btn btn-sm", type: "button", onClick: close }, "Close")),
       el("div", { className: "skeleton" }),
       el("div", { className: "skeleton" })
     )
@@ -23,8 +23,7 @@ export async function openSetupWizard(onChanged) {
   root.classList.remove("hidden");
 
   try {
-    const [sysRes, agentsRes, settingsRes, keysRes] = await Promise.all([
-      api.systemCheck(),
+    const [agentsRes, settingsRes, keysRes] = await Promise.all([
       api.agents(),
       api.settings(),
       api.keys(),
@@ -35,19 +34,12 @@ export async function openSetupWizard(onChanged) {
       el(
         "div",
         { className: "card-header" },
-        el("h3", { className: "card-title" }, "Setup Wizard, Agents & Settings"),
+        el("h3", { className: "card-title" }, "Setup Wizard"),
         el("button", { className: "btn btn-sm", type: "button", onClick: close }, "Close")
       )
     );
 
-    // 1. System Readiness & Auto-Setup
-    const checkList = el(
-      "div",
-      { className: "row" },
-      (sysRes.checks || []).map((c) =>
-        el("span", { className: `badge ${c.ok ? "badge-ok" : "badge-bad"}`, title: c.detail }, `${c.ok ? "✓" : "✗"} ${c.label}`)
-      )
-    );
+    // 1. Auto-Setup
     const autoStatusEl = el("div", { className: "muted" }, "");
     let autoPollTimer = null;
     const stopAutoPoll = () => {
@@ -107,9 +99,9 @@ export async function openSetupWizard(onChanged) {
       },
       "Run Auto-Setup"
     );
-    body.appendChild(el("div", { className: "card stack" }, el("strong", null, "System Readiness"), checkList, el("div", { className: "row" }, autoBtn), autoStatusEl));
+    body.appendChild(el("div", { className: "card stack" }, el("div", { className: "row" }, autoBtn), autoStatusEl));
 
-    // 2. Brain, Parallelism, Efficient Mode, Default Workspace
+    // 2. Brain, Parallelism, Default Workspace
     const brainOpts = [
       "auto",
       "api",
@@ -123,7 +115,6 @@ export async function openSetupWizard(onChanged) {
       parallelSel.appendChild(el("option", { value: String(n), selected: (settingsRes.max_parallel || 1) === n }, `${n} concurrent lane(s)`))
     );
 
-    const effChk = el("input", { type: "checkbox", checked: Boolean(settingsRes.efficient_mode) });
     const parentInput = el("input", {
       className: "input",
       type: "text",
@@ -157,7 +148,6 @@ export async function openSetupWizard(onChanged) {
               setup_complete: true,
               brain: brainSel.value,
               max_parallel: Number(parallelSel.value),
-              efficient_mode: Boolean(effChk.checked),
               default_parent_dir: parentInput.value.trim() || null,
             });
             showToast("Settings saved", "ok");
@@ -174,16 +164,15 @@ export async function openSetupWizard(onChanged) {
       el(
         "div",
         { className: "card stack" },
-        el("strong", null, "AI Brain & Execution Settings"),
+        el("strong", null, "AI Brain"),
         el("div", { className: "row" }, el("span", { className: "muted" }, "Brain:"), brainSel, el("span", { className: "muted" }, "Max Parallel:"), parallelSel),
-        el("div", { className: "row" }, el("label", { className: "row muted" }, effChk, "Efficient Tier Models")),
         el("div", { className: "row" }, parentInput, pickDirBtn, saveSettingsBtn)
       )
     );
 
     // 3. Agents Registry + Live Model Selection + Smoke Test
     const modelProfiles = settingsRes.model_profiles || {};
-    const agentsCard = el("div", { className: "card stack" }, el("strong", null, "Coding Agent CLIs & Model Selection"));
+    const agentsCard = el("div", { className: "card stack" }, el("strong", null, "Coding Agent CLIs"));
     for (const ag of agentsRes) {
       const testOut = el("span", { className: "muted" }, ag.last_test ? `${ag.last_test.ok ? "OK" : ag.last_test.reason || "FAIL"} (${ag.last_test.seconds}s)` : "not tested");
       const modelsOut = el("span", { className: "muted" }, "");
@@ -400,7 +389,7 @@ export async function openSetupWizard(onChanged) {
         )
       );
     }
-    body.appendChild(el("div", { className: "card stack" }, el("strong", null, "Optional API Key Pool"), el("div", { className: "row" }, providerSel, keyInput, addKeyBtn), keysList));
+    body.appendChild(el("div", { className: "card stack" }, el("strong", null, "Optional API Key"), el("div", { className: "row" }, providerSel, keyInput, addKeyBtn), keysList));
 
     clearChildren(root);
     root.appendChild(body);

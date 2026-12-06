@@ -68,7 +68,6 @@ export const api = {
   shutdown: () => apiRequest("POST", "/api/shutdown"),
   stop: (reason = "Stop button") => apiRequest("POST", "/api/stop", { reason }),
   resume: () => apiRequest("POST", "/api/resume"),
-  systemCheck: () => apiRequest("GET", "/api/system-check"),
   settings: () => apiRequest("GET", "/api/settings"),
   updateSettings: (patch) => apiRequest("PATCH", "/api/settings", patch),
   brain: () => apiRequest("GET", "/api/brain"),
@@ -129,8 +128,6 @@ export const api = {
   getFiles: (runId) => apiRequest("GET", `/api/runs/${encodeURIComponent(runId)}/files`),
   openFolder: (runId) => apiRequest("POST", `/api/runs/${encodeURIComponent(runId)}/open-folder`),
   getTrace: (runId) => apiRequest("GET", `/api/runs/${encodeURIComponent(runId)}/trace`),
-  verifyTrace: (runId) => apiRequest("GET", `/api/runs/${encodeURIComponent(runId)}/trace/verify`),
-  exportTrace: (runId) => apiRequest("POST", `/api/runs/${encodeURIComponent(runId)}/export-trace`),
   getTaskDetail: (runId, taskId) =>
     apiRequest(
       "GET",

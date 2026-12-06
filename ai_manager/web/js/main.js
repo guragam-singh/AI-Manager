@@ -1,7 +1,6 @@
 import { renderAgentsLimits } from "./agents.js";
 import { api, reportClientError } from "./api.js";
 import { closeTaskDrawer, openTaskDrawer } from "./drawer.js";
-import { renderActivityFeed } from "./feed.js";
 import { renderTaskFlow } from "./flow.js";
 import { renderAgentLanes } from "./lanes.js";
 import { renderPlannerView } from "./planner.js";
@@ -28,8 +27,6 @@ const appState = {
   settings: null,
   status: null,
   activeTab: "mission",
-  feedFilter: "all",
-  showRawFeed: false,
   runStore: initialRunState(null, null),
   eventSource: null,
   lastRunStatusNotified: null,
@@ -110,8 +107,6 @@ function renderMissionControl() {
   const tasks = Object.values(rs.tasksById || {});
   const merged = tasks.filter((t) => t.status === "merged").length;
   const activeCount = Object.keys(rs.activeWorkers || {}).length;
-  const gates = rs.gates || {};
-  const gateFails = (gates.zone?.fail || 0) + (gates.secret?.fail || 0) + (gates.tests?.fail || 0);
 
   const ribbon = el("div", { className: "pipeline-ribbon" });
   renderPipelineRibbon(ribbon, rs);
@@ -120,8 +115,7 @@ function renderMissionControl() {
     "div",
     { className: "mc-kpis" },
     el("div", { className: "kpi-tile" }, el("div", { className: "kpi-label" }, "Tasks Merged"), el("div", { className: "kpi-value" }, `${merged} / ${tasks.length}`)),
-    el("div", { className: "kpi-tile" }, el("div", { className: "kpi-label" }, "Active Workers"), el("div", { className: "kpi-value" }, String(activeCount))),
-    el("div", { className: "kpi-tile" }, el("div", { className: "kpi-label" }, "Gate Alerts"), el("div", { className: "kpi-value" }, String(gateFails)))
+    el("div", { className: "kpi-tile" }, el("div", { className: "kpi-label" }, "Active Workers"), el("div", { className: "kpi-value" }, String(activeCount)))
   );
 
   const flowCard = el("div", { className: "card stack" }, el("h3", { className: "card-title" }, "Tasks"));
@@ -139,26 +133,9 @@ function renderMissionControl() {
   renderAgentsLimits(agentsBody, appState.agents, appState.usage);
   agentsCard.appendChild(agentsBody);
 
-  const feedCard = el("div", { className: "card stack" }, el("h3", { className: "card-title" }, "Activity"));
-  const feedBody = el("div");
-  renderActivityFeed(feedBody, rs.events, {
-    filter: appState.feedFilter,
-    showRaw: appState.showRawFeed,
-    onFilterChange: (f) => {
-      appState.feedFilter = f;
-      renderMissionControl();
-    },
-    onToggleRaw: (rawFlag) => {
-      appState.showRawFeed = rawFlag;
-      renderMissionControl();
-    },
-    onSelectTask: openDrawerForTask,
-  });
-  feedCard.appendChild(feedBody);
-
   host.appendChild(ribbon);
   host.appendChild(kpis);
-  host.appendChild(el("div", { className: "mc-grid-two" }, el("div", { className: "stack" }, flowCard, lanesCard), el("div", { className: "stack" }, feedCard, agentsCard)));
+  host.appendChild(el("div", { className: "mc-grid-two" }, el("div", { className: "stack" }, flowCard, lanesCard), el("div", { className: "stack" }, agentsCard)));
 }
 
 function renderActiveTab() {
@@ -179,7 +156,6 @@ function renderActiveTab() {
       agents: appState.agents,
       settings: appState.settings,
       onRefresh: () => selectRun(appState.selectedRunId, true),
-      onDuplicateRun: (run) => openNewRunModal(run),
       onOpenTask: openDrawerForTask,
     });
   } else if (appState.activeTab === "report") {
@@ -216,8 +192,8 @@ function renderSidebar() {
           document.getElementById("sidebar-backdrop")?.classList.remove("open");
         },
       },
-      el("strong", null, r.title || r.id),
-      el("div", { className: "row" }, statusBadge(r.status), el("span", { className: "muted mono" }, r.id.slice(4, 19)))
+      el("strong", null, r.title || "Untitled Run"),
+      el("div", { className: "row" }, statusBadge(r.status))
     );
     elRunsList.appendChild(item);
   }
@@ -419,7 +395,7 @@ async function refreshAll(selectId = null) {
 }
 
 function applySavedTheme() {
-  const saved = localStorage.getItem("ai_manager_theme") || "light";
+  const saved = localStorage.getItem("ai_manager_theme") || "dark";
   document.documentElement.dataset.theme = saved;
 }
 
@@ -468,10 +444,6 @@ function wireEvents() {
     }
   });
 
-  document.getElementById("btn-sidebar-toggle")?.addEventListener("click", () => {
-    document.getElementById("sidebar")?.classList.toggle("open");
-    document.getElementById("sidebar-backdrop")?.classList.toggle("open");
-  });
   document.getElementById("sidebar-backdrop")?.addEventListener("click", () => {
     document.getElementById("sidebar")?.classList.remove("open");
     document.getElementById("sidebar-backdrop")?.classList.remove("open");
