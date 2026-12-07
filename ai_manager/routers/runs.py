@@ -9,47 +9,26 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Body, HTTPException, Request, Response, status
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi import APIRouter, Body, HTTPException, Request, status
+from fastapi.responses import StreamingResponse
 
-import ai_manager.agent_test as agent_test
 import ai_manager.app_runner as app_runner
-import ai_manager.brain as brain
-import ai_manager.diagnostics as diagnostics
-import ai_manager.keys as keys
-import ai_manager.llm as llm
 import ai_manager.planner_ai as planner_ai
 import ai_manager.settings as settings_store
-import ai_manager.setup_auto as setup_auto
-import ai_manager.usage as usage_store
 import ai_manager.workspace as workspace
-from ai_manager import __version__
-from ai_manager.adapters import (
-    detect_agents,
-    find_executable,
-    get_spec,
-    get_worker,
-    list_models,
-    scan_path,
-    suggest_tiers,
-)
 from ai_manager.assign import assign_agents, eligible_agents
-from ai_manager.engine import execute_plan
-from ai_manager.events import record_event, subscribe, unsubscribe
-from ai_manager.gitops import ensure_inside, git
+from ai_manager.events import subscribe, unsubscribe
+from ai_manager.gitops import git
+from ai_manager.plan import TASK_ID_PATTERN
 from ai_manager.planner import PlanRejected, RunBusy, create_plan, get_plan, save_plan
-from ai_manager.policy import PolicyViolation, grant_approval, is_approved
+from ai_manager.policy import PolicyViolation, grant_approval
 from ai_manager.report import get_report
 from ai_manager.routers.deps import (
-    WEB_DIR,
     _ensure_planner_can_run,
     _get_run_or_404,
     _handle_planner_exception,
-    is_desktop_mode,
-    touch_heartbeat,
-    trigger_shutdown,
 )
-from ai_manager.runs import create_run, get_run, list_runs
+from ai_manager.runs import create_run, list_runs
 from ai_manager.sandbox import (
     AlreadyReleased,
     ReleaseFailed,
@@ -57,35 +36,18 @@ from ai_manager.sandbox import (
     repo_dir,
 )
 from ai_manager.schemas import (
-    AddKeyRequest,
     ApproveRequest,
-    AskBrainRequest,
     AssignAgentRequest,
     AssignmentPreviewRequest,
     ChatMessageRequest,
-    ClientErrorRequest,
     CreateRunRequest,
-    ExecuteRequest,
     ExtendPlanRequest,
     GeneratePlanRequest,
     ResearchRequest,
     SetRunWorkspaceRequest,
-    StopRequest,
-    TestAgentRequest,
-    ValidateWorkspaceRequest,
 )
-from ai_manager.stop import (
-    cancel_all,
-    clear_stop,
-    get_running_tasks,
-    get_stop_state,
-    register_task,
-    request_stop,
-    running_run_ids,
-)
-from ai_manager.system_check import run_checks
-from ai_manager.trace import read_records, verify_trace
-from ai_manager.unattended import ExportBlockedError, TraceIntegrityError, export_trace
+from ai_manager.stop import get_stop_state, running_run_ids
+from ai_manager.trace import read_records
 from ai_manager.workspace import WorkspaceError
 
 router = APIRouter()
@@ -470,12 +432,6 @@ async def api_run_events(run_id: str, request: Request) -> StreamingResponse:
     )
 
 
-@router.get("/api/runs/{run_id}/trace/verify")
-def api_verify_trace(run_id: str) -> dict[str, Any]:
-    _get_run_or_404(run_id)
-    return verify_trace(run_id)
-
-
 @router.get("/api/runs/{run_id}/tasks/{task_id}")
 async def api_get_task_detail(run_id: str, task_id: str) -> dict[str, Any]:
     _get_run_or_404(run_id)
@@ -590,28 +546,8 @@ def api_open_run_folder(run_id: str) -> dict[str, Any]:
 def api_get_trace(run_id: str) -> dict[str, Any]:
     _get_run_or_404(run_id)
     records = read_records(run_id)
-    verification = verify_trace(run_id)
     return {
         "run_id": run_id,
-        "valid": bool(verification.get("valid")),
         "records": records,
-        "verification": verification,
     }
-
-
-@router.post("/api/runs/{run_id}/export-trace")
-def api_export_trace(run_id: str) -> dict[str, Any]:
-    _get_run_or_404(run_id)
-    try:
-        return export_trace(run_id)
-    except TraceIntegrityError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        ) from exc
-    except ExportBlockedError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=str(exc),
-        ) from exc
 

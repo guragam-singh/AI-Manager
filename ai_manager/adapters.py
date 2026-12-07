@@ -106,34 +106,6 @@ AGENT_SPECS: dict[str, AgentSpec] = {
         arg_variants=(("--mode", "accept-edits", "-p"),),
         list_models_args=("models",),
     ),
-    "claude": AgentSpec(
-        "claude",
-        "claude",
-        ("-p", "--dangerously-skip-permissions"),
-        ("ANTHROPIC_API_KEY",),
-        ("--version",),
-        display_name="Claude Code",
-        model_flag="--model",
-        effort_flag="--effort",
-    ),
-    "gemini": AgentSpec(
-        "gemini",
-        "gemini",
-        ("-p", "--yolo"),
-        ("GEMINI_API_KEY",),
-        ("--version",),
-        display_name="Gemini CLI",
-        model_flag="-m",
-    ),
-    "opencode": AgentSpec(
-        "opencode",
-        "opencode",
-        ("run",),
-        ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"),
-        ("--version",),
-        display_name="OpenCode CLI",
-        model_flag="-m",
-    ),
 }
 
 RATE_LIMIT_PATTERNS: list[re.Pattern[str]] = [
@@ -313,7 +285,7 @@ def build_cli_argv(
     model_args: list[str],
     prompt_text: str,
 ) -> list[str]:
-    if base_args and base_args[-1] == "-p" and spec.name in ("antigravity", "gemini"):
+    if base_args and base_args[-1] == "-p" and spec.name == "antigravity":
         return [exe_path, *base_args[:-1], *model_args, "-p", prompt_text]
     return [exe_path, *base_args, *model_args, prompt_text]
 
@@ -416,7 +388,7 @@ async def detect_agents() -> list[dict[str, Any]]:
                 "path": exe_path,
                 "version": version,
                 "custom": spec.custom,
-                "experimental": spec.name in ("cursor", "antigravity", "claude", "gemini", "opencode"),
+                "experimental": spec.name in ("cursor", "antigravity"),
                 "model_flag": spec.model_flag,
                 "effort_flag": spec.effort_flag,
                 "efforts": list(spec.efforts),
