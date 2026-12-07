@@ -13,6 +13,7 @@ dependencies = [
     "httpx",
     "uvicorn",
     "pydantic>=2",
+    "pytest",
 ]
 
 [project.optional-dependencies]

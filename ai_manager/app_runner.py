@@ -20,12 +20,15 @@ from typing import Any
 
 from ai_manager.events import record_event
 from ai_manager.runs import get_run
-from ai_manager.sandbox import integration_worktree, repo_dir
+from ai_manager.sandbox import integration_worktree, repo_dir, run_dir
 from ai_manager.trace import validate_run_id
 
 _IMPORT_RE = re.compile(r"^\s*(?:from|import)\s+([A-Za-z_][A-Za-z0-9_]*)", re.MULTILINE)
 _FASTAPI_RE = re.compile(r"\bFastAPI\s*\(")
-_APP_VAR_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*FastAPI\s*\(", re.MULTILINE)
+_APP_VAR_RE = re.compile(
+    r"^([A-Za-z_][A-Za-z0-9_]*)(?:\s*:\s*[^=]+)?\s*=\s*(?:FastAPI|create_app)\s*\(",
+    re.MULTILINE,
+)
 _FLASK_RE = re.compile(r"\bFlask\s*\(")
 _MAIN_GUARD_RE = re.compile(r'if\s+__name__\s*==\s*[\'"]__main__[\'"]')
 
@@ -392,37 +395,52 @@ async def launch_project_app(
     try:
         # 1. Start Python backend if detected
         if stack["asgi_target"]:
-            b_port = _pick_free_port()
-            proc = subprocess.Popen(
-                [
-                    venv_py,
-                    "-m",
-                    "uvicorn",
-                    stack["asgi_target"],
-                    "--host",
-                    "127.0.0.1",
-                    "--port",
-                    str(b_port),
-                ],
-                cwd=str(root),
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
+            b_port = _pick_free_port(8000)
+            log_path = run_dir(run_id) / "logs" / "app-backend.log"
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            with log_path.open("wb") as log_f:
+                proc = subprocess.Popen(
+                    [
+                        venv_py,
+                        "-m",
+                        "uvicorn",
+                        stack["asgi_target"],
+                        "--host",
+                        "127.0.0.1",
+                        "--port",
+                        str(b_port),
+                    ],
+                    cwd=str(root),
+                    stdout=log_f,
+                    stderr=subprocess.STDOUT,
+                )
             processes.append(proc)
             if await _wait_for_port(b_port, timeout=15.0):
                 backend_url = f"http://127.0.0.1:{b_port}"
+            else:
+                err_text = log_path.read_text(encoding="utf-8", errors="replace")[-400:]
+                raise RuntimeError(
+                    f"Backend ({stack['asgi_target']}) failed to start on port {b_port}"
+                    + (f": {err_text}" if err_text else "")
+                )
         elif stack["python_script"]:
-            b_port = _pick_free_port()
+            b_port = _pick_free_port(8000)
             env = {**os.environ, "PORT": str(b_port)}
-            proc = subprocess.Popen(
-                [venv_py, stack["python_script"]],
-                cwd=str(root),
-                env=env,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
+            log_path = run_dir(run_id) / "logs" / "app-backend.log"
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            with log_path.open("wb") as log_f:
+                proc = subprocess.Popen(
+                    [venv_py, stack["python_script"]],
+                    cwd=str(root),
+                    env=env,
+                    stdout=log_f,
+                    stderr=subprocess.STDOUT,
+                )
             processes.append(proc)
             await asyncio.sleep(1.0)
+            if proc.poll() is not None:
+                err_text = log_path.read_text(encoding="utf-8", errors="replace")[-400:]
+                raise RuntimeError(f"Backend script failed to start: {err_text}")
             backend_url = f"http://127.0.0.1:{b_port}"
 
         # 2. Start Node frontend dev/start server if package.json exists
@@ -446,19 +464,27 @@ async def launch_project_app(
                 if await _wait_for_port(f_port, timeout=15.0):
                     frontend_url = f"http://127.0.0.1:{f_port}"
 
-        # 3. Fallback static server if HTML exists and no frontend/backend HTTP server bound
-        if not backend_url and not frontend_url and stack["static_dir"]:
-            s_dir = Path(stack["static_dir"])
-            s_port = _pick_free_port()
-            proc = subprocess.Popen(
-                [venv_py, "-m", "http.server", str(s_port), "--bind", "127.0.0.1"],
-                cwd=str(s_dir),
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            processes.append(proc)
-            if await _wait_for_port(s_port, timeout=10.0):
-                frontend_url = f"http://127.0.0.1:{s_port}"
+        # 3. Start static server if HTML exists and no frontend server bound (and backend doesn't serve /)
+        if not frontend_url and stack["static_dir"]:
+            backend_serves_root = False
+            if backend_url:
+                try:
+                    with urllib.request.urlopen(f"{backend_url}/", timeout=1.5) as resp:
+                        backend_serves_root = resp.status == 200
+                except Exception:
+                    backend_serves_root = False
+            if not backend_serves_root:
+                s_dir = Path(stack["static_dir"])
+                s_port = _pick_free_port()
+                proc = subprocess.Popen(
+                    [venv_py, "-m", "http.server", str(s_port), "--bind", "127.0.0.1"],
+                    cwd=str(s_dir),
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                processes.append(proc)
+                if await _wait_for_port(s_port, timeout=10.0):
+                    frontend_url = f"http://127.0.0.1:{s_port}"
 
         primary_url = frontend_url or backend_url
         if not primary_url:
