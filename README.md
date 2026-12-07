@@ -5,7 +5,8 @@ A platform / Project i made for hack Club Crossroads that takes a project idea, 
 
 I couldn't Deploy it anywhere because it runs locally on your laptop and it needs CLIs downloaded on your laptop to run and it manages git worktrees
 so i made a demo video to show you how it works and how you can test it too
-Demo Video -  
+
+Demo Video -  https://youtu.be/E-xtf_diro4
 
 What you need:
 - Python 3.11+
@@ -15,9 +16,13 @@ What you need:
 
 Setup & Run :
 git clone https://github.com/guragam-singh/AI-Manager.git
+
 cd AI-Manager
+
 python -m venv .venv
+
 .\.venv\Scripts\pip.exe install -e .
+
 .\.venv\Scripts\ai-manager.exe ui --open
 
 How to use it:
